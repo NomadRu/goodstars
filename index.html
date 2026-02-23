@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Звёздный Кликер</title>
+  <style>
+    body {
+      margin: 0; font-family: Arial, sans-serif; background: #0d1117; color: white;
+      display: flex; flex-direction: column; align-items: center; height: 100vh;
+      justify-content: center;
+    }
+    #coin {
+      font-size: 120px; cursor: pointer; user-select: none; transition: transform 0.1s;
+    }
+    #coin:active { transform: scale(0.92); }
+    #score { font-size: 48px; margin: 20px 0; }
+    #energy { font-size: 24px; color: #58a6ff; }
+    button {
+      margin: 10px; padding: 12px 24px; font-size: 18px; background: #238636;
+      color: white; border: none; border-radius: 8px; cursor: pointer;
+    }
+    button:disabled { background: #444; }
+  </style>
+</head>
+<body>
+
+  <div id="score">0</div>
+  <div id="coin">⭐</div>
+  <div id="energy">Энергия: 1000 / 1000</div>
+  <button id="buyEnergy">Купить +500 энергии (5 ⭐️)</button>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand(); // на весь экран
+
+    let userId = tg.initDataUnsafe?.user?.id || 'guest';
+    let score = 0;
+    let energy = 1000;
+    let maxEnergy = 1000;
+
+    const scoreEl = document.getElementById('score');
+    const energyEl = document.getElementById('energy');
+    const coin = document.getElementById('coin');
+    const buyBtn = document.getElementById('buyEnergy');
+
+    function updateUI() {
+      scoreEl.textContent = score.toLocaleString();
+      energyEl.textContent = `Энергия: ${energy} / ${maxEnergy}`;
+      buyBtn.disabled = energy >= maxEnergy;
+    }
+
+    coin.addEventListener('click', () => {
+      if (energy <= 0) return;
+      energy--;
+      score += 1; // тут потом можно бусты
+      updateUI();
+      // TODO: отправить на бэкенд +1 очко
+    });
+
+    buyBtn.addEventListener('click', async () => {
+      // Запросим invoice у бэкенда
+      try {
+        const res = await fetch('https://твой-бэкенд.com/create-invoice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, amount: 5 }) // 5 stars
+        });
+        const { invoiceLink } = await res.json();
+
+        tg.openInvoice(invoiceLink, (status) => {
+          if (status === 'paid') {
+            energy += 500;
+            maxEnergy += 500; // или просто +энергия
+            alert('Спасибо! +500 энергии 🔥');
+            updateUI();
+          } else if (status === 'cancelled') {
+            alert('Оплата отменена');
+          }
+        });
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      }
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
