@@ -8,84 +8,166 @@
     body {
       margin: 0; font-family: Arial, sans-serif; background: #0d1117; color: white;
       display: flex; flex-direction: column; align-items: center; height: 100vh;
-      justify-content: center;
+      justify-content: space-between; padding: 20px; box-sizing: border-box;
     }
+    header { text-align: center; }
+    #score { font-size: 48px; margin: 10px 0; font-weight: bold; }
     #coin {
-      font-size: 120px; cursor: pointer; user-select: none; transition: transform 0.1s;
+      font-size: 140px; cursor: pointer; user-select: none; transition: transform 0.15s;
+      margin: 20px 0;
     }
-    #coin:active { transform: scale(0.92); }
-    #score { font-size: 48px; margin: 20px 0; }
-    #energy { font-size: 24px; color: #58a6ff; }
-    button {
-      margin: 10px; padding: 12px 24px; font-size: 18px; background: #238636;
-      color: white; border: none; border-radius: 8px; cursor: pointer;
+    #coin:active { transform: scale(0.88); }
+    #energy { font-size: 24px; color: #58a6ff; margin: 10px 0; }
+    #energy-bar {
+      width: 80%; height: 20px; background: #444; border-radius: 10px; overflow: hidden;
+      margin: 10px 0;
     }
-    button:disabled { background: #444; }
+    #energy-fill {
+      height: 100%; background: linear-gradient(90deg, #238636, #58a6ff);
+      width: 100%; transition: width 0.3s;
+    }
+    #message { font-size: 18px; color: #f00; min-height: 24px; }
+    footer { font-size: 14px; color: #888; text-align: center; }
   </style>
 </head>
 <body>
 
-  <div id="score">0</div>
+  <header>
+    <h1>Звёздный Кликер</h1>
+    <div id="score">0</div>
+  </header>
+
   <div id="coin">⭐</div>
-  <div id="energy">Энергия: 1000 / 1000</div>
-  <button id="buyEnergy">Купить +500 энергии (5 ⭐️)</button>
+
+  <div>
+    <div id="energy">Энергия: 1000 / 1000</div>
+    <div id="energy-bar">
+      <div id="energy-fill"></div>
+    </div>
+    <div id="message"></div>
+  </div>
+
+  <footer>Кликай и копи звёзды! 🚀</footer>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
     const tg = window.Telegram.WebApp;
     tg.ready();
-    tg.expand(); // на весь экран
+    tg.expand(); // полный экран
+    tg.MainButton.setText("Поделиться с друзьями").show(); // можно потом настроить
 
-    let userId = tg.initDataUnsafe?.user?.id || 'guest';
+    // Берём user ID из Telegram (уникальный)
+    const user = tg.initDataUnsafe?.user;
+    const userId = user ? `${user.id}` : 'guest_' + Math.random().toString(36).slice(2);
+
+    // Параметры игры
     let score = 0;
     let energy = 1000;
-    let maxEnergy = 1000;
+    const maxEnergy = 1000;
+    const energyPerClick = 1;
+    const energyRegenPerSec = 1; // восстанавливается 1 в секунду
+    let lastUpdateTime = Date.now();
 
     const scoreEl = document.getElementById('score');
     const energyEl = document.getElementById('energy');
+    const fillEl = document.getElementById('energy-fill');
+    const messageEl = document.getElementById('message');
     const coin = document.getElementById('coin');
-    const buyBtn = document.getElementById('buyEnergy');
+
+    // Загрузка сохранений из localStorage (привязываем к userId)
+    function loadData() {
+      const saved = localStorage.getItem(`clicker_${userId}`);
+      if (saved) {
+        const data = JSON.parse(saved);
+        score = data.score || 0;
+        energy = data.energy || maxEnergy;
+        lastUpdateTime = data.lastTime || Date.now();
+      }
+    }
+
+    function saveData() {
+      const data = { score, energy, lastTime: Date.now() };
+      localStorage.setItem(`clicker_${userId}`, JSON.stringify(data));
+    }
+
+    // Восстановление энергии со времени последнего визита
+    function regenEnergy() {
+      const now = Date.now();
+      const secondsPassed = (now - lastUpdateTime) / 1000;
+      const recovered = Math.floor(secondsPassed * energyRegenPerSec);
+      energy = Math.min(maxEnergy, energy + recovered);
+      lastUpdateTime = now;
+      saveData();
+    }
 
     function updateUI() {
       scoreEl.textContent = score.toLocaleString();
-      energyEl.textContent = `Энергия: ${energy} / ${maxEnergy}`;
-      buyBtn.disabled = energy >= maxEnergy;
+      energyEl.textContent = `Энергия: ${Math.floor(energy)} / ${maxEnergy}`;
+      const percent = (energy / maxEnergy) * 100;
+      fillEl.style.width = `${percent}%`;
+
+      if (energy < energyPerClick) {
+        messageEl.textContent = "Энергия закончилась! Жди восстановления... ⏳";
+        coin.style.pointerEvents = 'none';
+        coin.style.opacity = '0.6';
+      } else {
+        messageEl.textContent = "";
+        coin.style.pointerEvents = 'auto';
+        coin.style.opacity = '1';
+      }
     }
 
+    // Клик по звезде
     coin.addEventListener('click', () => {
-      if (energy <= 0) return;
-      energy--;
-      score += 1; // тут потом можно бусты
+      if (energy < energyPerClick) return;
+
+      energy -= energyPerClick;
+      score += 1; // +1 за клик, потом можно бусты
+
+      // Анимация +1 (можно улучшить)
+      const plusOne = document.createElement('div');
+      plusOne.textContent = '+1';
+      plusOne.style.position = 'absolute';
+      plusOne.style.left = '50%';
+      plusOne.style.top = '40%';
+      plusOne.style.transform = 'translate(-50%, -50%)';
+      plusOne.style.fontSize = '40px';
+      plusOne.style.color = '#ffd700';
+      plusOne.style.pointerEvents = 'none';
+      plusOne.style.animation = 'floatUp 1s ease-out forwards';
+      document.body.appendChild(plusOne);
+      setTimeout(() => plusOne.remove(), 1000);
+
       updateUI();
-      // TODO: отправить на бэкенд +1 очко
+      saveData();
     });
 
-    buyBtn.addEventListener('click', async () => {
-      // Запросим invoice у бэкенда
-      try {
-        const res = await fetch('https://твой-бэкенд.com/create-invoice', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, amount: 5 }) // 5 stars
-        });
-        const { invoiceLink } = await res.json();
-
-        tg.openInvoice(invoiceLink, (status) => {
-          if (status === 'paid') {
-            energy += 500;
-            maxEnergy += 500; // или просто +энергия
-            alert('Спасибо! +500 энергии 🔥');
-            updateUI();
-          } else if (status === 'cancelled') {
-            alert('Оплата отменена');
-          }
-        });
-      } catch (err) {
-        alert('Ошибка: ' + err.message);
+    // CSS для анимации +1
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes floatUp {
+        0% { transform: translate(-50%, -50%); opacity: 1; }
+        100% { transform: translate(-50%, -150%); opacity: 0; }
       }
-    });
+    `;
+    document.head.appendChild(style);
 
+    // Запуск
+    loadData();
+    regenEnergy();
     updateUI();
+
+    // Восстановление энергии каждую секунду
+    setInterval(() => {
+      if (energy < maxEnergy) {
+        energy = Math.min(maxEnergy, energy + energyRegenPerSec);
+        updateUI();
+        saveData();
+      }
+    }, 1000);
+
+    // При выходе/сворачивании сохраняем
+    window.addEventListener('beforeunload', saveData);
   </script>
 </body>
 </html>
