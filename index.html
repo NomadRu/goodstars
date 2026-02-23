@@ -2,172 +2,444 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Звёздный Кликер</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Stars Tap</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
+    :root {
+      --bg: #0a0e17;
+      --accent: #7c3aed;
+      --accent-light: #a78bfa;
+      --text: #e0e7ff;
+      --energy: #22c55e;
+      --energy-low: #ef4444;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
     body {
-      margin: 0; font-family: Arial, sans-serif; background: #0d1117; color: white;
-      display: flex; flex-direction: column; align-items: center; height: 100vh;
-      justify-content: space-between; padding: 20px; box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      touch-action: manipulation;
+      position: relative;
     }
-    header { text-align: center; }
-    #score { font-size: 48px; margin: 10px 0; font-weight: bold; }
+
+    canvas#bg { position: absolute; top:0; left:0; width:100%; height:100%; z-index:-1; }
+
+    header {
+      padding: 16px 16px 8px;
+      text-align: center;
+      width: 100%;
+      z-index: 2;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #c084fc, #a78bfa, #7c3aed);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+
+    #score-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #score { font-size: 3.6rem; font-weight: 900; letter-spacing: -1px; text-shadow: 0 4px 20px rgba(124,58,237,0.5); }
+
+    #level { font-size: 1.3rem; color: #c084fc; margin-top: -8px; }
+
+    #coin-container {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      z-index: 2;
+    }
+
     #coin {
-      font-size: 140px; cursor: pointer; user-select: none; transition: transform 0.15s;
-      margin: 20px 0;
+      font-size: 180px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease;
+      filter: drop-shadow(0 0 30px rgba(167,139,250,0.8));
+      animation: gentlePulse 3s infinite ease-in-out;
     }
-    #coin:active { transform: scale(0.88); }
-    #energy { font-size: 24px; color: #58a6ff; margin: 10px 0; }
+
+    #coin:active { transform: scale(0.82) rotate(15deg); }
+
+    @keyframes gentlePulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+    #energy-section {
+      width: 100%;
+      padding: 0 24px 16px;
+      text-align: center;
+      z-index: 2;
+    }
+
+    #energy-text { font-size: 1.25rem; margin-bottom: 8px; font-weight: 600; }
+
     #energy-bar {
-      width: 80%; height: 20px; background: #444; border-radius: 10px; overflow: hidden;
-      margin: 10px 0;
+      height: 18px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.4);
     }
+
     #energy-fill {
-      height: 100%; background: linear-gradient(90deg, #238636, #58a6ff);
-      width: 100%; transition: width 0.3s;
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--energy), #86efac);
+      transition: width 0.4s ease;
+      border-radius: 999px;
     }
-    #message { font-size: 18px; color: #f00; min-height: 24px; }
-    footer { font-size: 14px; color: #888; text-align: center; }
+
+    #timer, #bonus-btn, #referral-info { margin-top: 12px; font-size: 1.1rem; color: #94a3b8; font-weight: 500; }
+
+    button {
+      margin: 8px 4px;
+      padding: 12px 28px;
+      font-size: 1.1rem;
+      background: linear-gradient(90deg, var(--accent), var(--accent-light));
+      color: white;
+      border: none;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(124,58,237,0.4);
+      transition: transform 0.15s;
+    }
+
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .particles, .plus-one { position: absolute; pointer-events: none; }
+
+    .particles { font-size: 28px; color: #fde047; text-shadow: 0 0 10px #facc15; animation: particleRise 1.2s ease-out forwards; }
+
+    .plus-one { font-size: 2.8rem; font-weight: bold; color: #fef08a; text-shadow: 0 0 20px #ca8a04; animation: floatUp 1.1s ease-out forwards; }
+
+    @keyframes particleRise { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-140px) scale(0.4); opacity: 0; } }
+
+    @keyframes floatUp { 0% { transform: translate(-50%, 0); opacity: 1; } 100% { transform: translate(-50%, -160px); opacity: 0; } }
+
+    #fun-message {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 2rem;
+      color: #fde047;
+      text-shadow: 0 0 15px #ca8a04;
+      pointer-events: none;
+      z-index: 10;
+      animation: fadeOut 2.5s forwards;
+    }
+
+    @keyframes fadeOut { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
   </style>
 </head>
 <body>
 
+  <canvas id="bg"></canvas>
+
   <header>
-    <h1>Звёздный Кликер</h1>
-    <div id="score">0</div>
+    <h1>Stars Tap</h1>
+    <div id="score-container">
+      <div id="score">0</div>
+      <div id="level">Уровень: 1</div>
+    </div>
   </header>
 
-  <div id="coin">⭐</div>
-
-  <div>
-    <div id="energy">Энергия: 1000 / 1000</div>
-    <div id="energy-bar">
-      <div id="energy-fill"></div>
-    </div>
-    <div id="message"></div>
+  <div id="coin-container">
+    <div id="coin">⭐</div>
   </div>
 
-  <footer>Кликай и копи звёзды! 🚀</footer>
+  <div id="energy-section">
+    <div id="energy-text">Энергия: <span id="energy-val">100</span> / 100</div>
+    <div id="energy-bar"><div id="energy-fill"></div></div>
+    <div id="timer">Восстановление через —</div>
 
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <button id="daily-bonus">Забрать ежедневный бонус (+500 ⭐)</button>
+    <div id="referral-info">Приглашено: 0 друзей</div>
+    <button id="invite">Пригласить друзей</button>
+    <button id="top-friends">Топ друзей (скоро)</button>
+  </div>
+
+  <audio id="clickSound" preload="auto">
+    <source src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-2165.mp3" type="audio/mpeg">
+  </audio>
+  <audio id="bonusSound" preload="auto">
+    <source src="https://assets.mixkit.co/sfx/preview/mixkit-coin-win-notification-1937.mp3" type="audio/mpeg">
+  </audio>
+
   <script>
     const tg = window.Telegram.WebApp;
     tg.ready();
-    tg.expand(); // полный экран
-    tg.MainButton.setText("Поделиться с друзьями").show(); // можно потом настроить
+    tg.expand();
 
-    // Берём user ID из Telegram (уникальный)
-    const user = tg.initDataUnsafe?.user;
-    const userId = user ? `${user.id}` : 'guest_' + Math.random().toString(36).slice(2);
+    const userId = tg.initDataUnsafe?.user?.id?.toString() || 'guest';
+    const STORAGE_KEY = `stars_tap_${userId}`;
 
-    // Параметры игры
+    // Настройки
+    const MAX_ENERGY = 100;
+    let energy = MAX_ENERGY;
     let score = 0;
-    let energy = 1000;
-    const maxEnergy = 1000;
-    const energyPerClick = 1;
-    const energyRegenPerSec = 1; // восстанавливается 1 в секунду
-    let lastUpdateTime = Date.now();
+    let level = 1;
+    const REGEN_TIME = 10 * 60;
+    let nextRegenTime = Date.now() + REGEN_TIME * 1000;
 
-    const scoreEl = document.getElementById('score');
-    const energyEl = document.getElementById('energy');
-    const fillEl = document.getElementById('energy-fill');
-    const messageEl = document.getElementById('message');
-    const coin = document.getElementById('coin');
+    const funPhrases = [
+      "Ты звезда! 🌟", "Кликнул как бог 🔥", "Ещё! Ещё! 😏", "Звёзды в шоке 🤯",
+      "Бум! +1 в копилку 💥", "Лови момент ✨", "Ты легенда этого клика 🏆"
+    ];
 
-    // Загрузка сохранений из localStorage (привязываем к userId)
-    function loadData() {
-      const saved = localStorage.getItem(`clicker_${userId}`);
-      if (saved) {
-        const data = JSON.parse(saved);
-        score = data.score || 0;
-        energy = data.energy || maxEnergy;
-        lastUpdateTime = data.lastTime || Date.now();
+    // Элементы
+    const scoreEl    = document.getElementById('score');
+    const levelEl    = document.getElementById('level');
+    const energyVal  = document.getElementById('energy-val');
+    const fillEl     = document.getElementById('energy-fill');
+    const timerEl    = document.getElementById('timer');
+    const coin       = document.getElementById('coin');
+    const dailyBtn   = document.getElementById('daily-bonus');
+    const inviteBtn  = document.getElementById('invite');
+    const refInfo    = document.getElementById('referral-info');
+    const topBtn     = document.getElementById('top-friends');
+    const clickAudio = document.getElementById('clickSound');
+    const bonusAudio = document.getElementById('bonusSound');
+
+    function load() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (data) {
+        const parsed = JSON.parse(data);
+        score = parsed.score || 0;
+        energy = parsed.energy || MAX_ENERGY;
+        nextRegenTime = parsed.nextRegen || Date.now() + REGEN_TIME * 1000;
+        level = Math.floor(score / 1000) + 1;
+        parsed.referrals = parsed.referrals || 0;
+        refInfo.textContent = `Приглашено: ${parsed.referrals} друзей`;
       }
     }
 
-    function saveData() {
-      const data = { score, energy, lastTime: Date.now() };
-      localStorage.setItem(`clicker_${userId}`, JSON.stringify(data));
-    }
-
-    // Восстановление энергии со времени последнего визита
-    function regenEnergy() {
-      const now = Date.now();
-      const secondsPassed = (now - lastUpdateTime) / 1000;
-      const recovered = Math.floor(secondsPassed * energyRegenPerSec);
-      energy = Math.min(maxEnergy, energy + recovered);
-      lastUpdateTime = now;
-      saveData();
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        score, energy, nextRegen: nextRegenTime, referrals: parseInt(refInfo.textContent.match(/\d+/)?.[0] || 0)
+      }));
     }
 
     function updateUI() {
       scoreEl.textContent = score.toLocaleString();
-      energyEl.textContent = `Энергия: ${Math.floor(energy)} / ${maxEnergy}`;
-      const percent = (energy / maxEnergy) * 100;
+      level = Math.floor(score / 1000) + 1;
+      levelEl.textContent = `Уровень: ${level}`;
+      energyVal.textContent = Math.floor(energy);
+      const percent = (energy / MAX_ENERGY) * 100;
       fillEl.style.width = `${percent}%`;
 
-      if (energy < energyPerClick) {
-        messageEl.textContent = "Энергия закончилась! Жди восстановления... ⏳";
-        coin.style.pointerEvents = 'none';
-        coin.style.opacity = '0.6';
-      } else {
-        messageEl.textContent = "";
-        coin.style.pointerEvents = 'auto';
-        coin.style.opacity = '1';
+      if (percent > 60) fillEl.style.background = "linear-gradient(90deg, #22c55e, #86efac)";
+      else if (percent > 20) fillEl.style.background = "linear-gradient(90deg, #eab308, #fde047)";
+      else fillEl.style.background = "linear-gradient(90deg, #ef4444, #f87171)";
+
+      updateTimer();
+      dailyBtn.disabled = isBonusClaimedToday();
+      dailyBtn.style.opacity = dailyBtn.disabled ? 0.5 : 1;
+    }
+
+    function updateTimer() {
+      const now = Date.now();
+      if (energy >= MAX_ENERGY) {
+        timerEl.textContent = "Энергия полная!";
+        return;
+      }
+      let timeLeft = Math.max(0, Math.ceil((nextRegenTime - now) / 1000));
+      if (timeLeft <= 0) {
+        energy = MAX_ENERGY;
+        nextRegenTime = now + REGEN_TIME * 1000;
+        save();
+        updateUI();
+        return;
+      }
+      const min = Math.floor(timeLeft / 60);
+      const sec = timeLeft % 60;
+      timerEl.textContent = `Полное восстановление через ${min}:${sec.toString().padStart(2,'0')}`;
+    }
+
+    function isBonusClaimedToday() {
+      const last = localStorage.getItem(`${STORAGE_KEY}_last_bonus`);
+      if (!last) return false;
+      return new Date(parseInt(last)).toDateString() === new Date().toDateString();
+    }
+
+    function claimDailyBonus() {
+      if (isBonusClaimedToday()) return;
+      score += 500;
+      localStorage.setItem(`${STORAGE_KEY}_last_bonus`, Date.now().toString());
+      bonusAudio.currentTime = 0;
+      bonusAudio.play().catch(()=>{});
+      confettiBurst();
+      showMessage("+500 за ежедневку! 🎉", "#fde047");
+      updateUI();
+      save();
+    }
+
+    function confettiBurst() {
+      for (let i = 0; i < 60; i++) {
+        setTimeout(() => {
+          const c = document.createElement('div');
+          c.style.position = 'absolute';
+          c.style.left = Math.random()*100 + 'vw';
+          c.style.top = Math.random()*100 + 'vh';
+          c.style.fontSize = '2rem';
+          c.style.pointerEvents = 'none';
+          c.textContent = ['🎉','✨','⭐','💥'][Math.floor(Math.random()*4)];
+          document.body.appendChild(c);
+          setTimeout(() => c.remove(), 3000);
+        }, i * 30);
       }
     }
 
-    // Клик по звезде
-    coin.addEventListener('click', () => {
-      if (energy < energyPerClick) return;
+    function showMessage(text, color = "#fff") {
+      const msg = document.createElement('div');
+      msg.id = 'fun-message';
+      msg.textContent = text;
+      msg.style.color = color;
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    }
 
-      energy -= energyPerClick;
-      score += 1; // +1 за клик, потом можно бусты
+    function createParticles(x, y) {
+      for (let i = 0; i < 10; i++) {
+        const p = document.createElement('div');
+        p.className = 'particles';
+        p.textContent = ['✨','⭐','💫','🌟'][Math.floor(Math.random()*4)];
+        p.style.left = `${x + (Math.random()-0.5)*100}px`;
+        p.style.top  = `${y + (Math.random()-0.5)*100}px`;
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 1400);
+      }
+    }
 
-      // Анимация +1 (можно улучшить)
-      const plusOne = document.createElement('div');
-      plusOne.textContent = '+1';
-      plusOne.style.position = 'absolute';
-      plusOne.style.left = '50%';
-      plusOne.style.top = '40%';
-      plusOne.style.transform = 'translate(-50%, -50%)';
-      plusOne.style.fontSize = '40px';
-      plusOne.style.color = '#ffd700';
-      plusOne.style.pointerEvents = 'none';
-      plusOne.style.animation = 'floatUp 1s ease-out forwards';
-      document.body.appendChild(plusOne);
-      setTimeout(() => plusOne.remove(), 1000);
+    function showPlusOne(x, y, isFun = false) {
+      const plus = document.createElement('div');
+      plus.className = 'plus-one';
+      plus.textContent = isFun ? funPhrases[Math.floor(Math.random()*funPhrases.length)] : `+1`;
+      plus.style.left = `${x}px`;
+      plus.style.top  = `${y}px`;
+      plus.style.fontSize = isFun ? '2.2rem' : '2.8rem';
+      document.body.appendChild(plus);
+      setTimeout(() => plus.remove(), 1400);
+    }
+
+    // Рефералка
+    function getReferralLink() {
+      return `https://t.me/goodstarsfree_bot?startapp=ref_${userId}`;
+    }
+
+    inviteBtn.onclick = () => {
+      const link = getReferralLink();
+      tg.openTelegramLink(link);
+    };
+
+    const startParam = tg.initDataUnsafe?.start_param;
+    if (startParam && startParam.startsWith('ref_')) {
+      let refs = parseInt(refInfo.textContent.match(/\d+/)?.[0] || 0);
+      refs += 1;
+      refInfo.textContent = `Приглашено: ${refs} друзей`;
+      save();
+      showMessage("Новый друг пришёл! + бонус в пути", "#a78bfa");
+    }
+
+    topBtn.onclick = () => {
+      showMessage("Топ скоро появится! 👀", "#c084fc");
+    };
+
+    // Клик
+    coin.addEventListener('pointerdown', (e) => {
+      if (energy < 1) return;
+
+      energy -= 1;
+      score += 1;
+
+      clickAudio.currentTime = 0;
+      clickAudio.play().catch(()=>{});
+
+      const rect = coin.getBoundingClientRect();
+      const clickX = e.clientX;
+      const clickY = e.clientY;
+
+      const isFun = Math.random() < 0.20; // 20% шанс на мем
+      showPlusOne(clickX, clickY - 40, isFun);
+      createParticles(clickX, clickY);
+
+      if (isFun) {
+        showMessage(funPhrases[Math.floor(Math.random()*funPhrases.length)], "#fde047");
+      }
 
       updateUI();
-      saveData();
+      save();
+
+      if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
     });
 
-    // CSS для анимации +1
-    const style = document.createElement('style');
-    style.textContent = `
-      @keyframes floatUp {
-        0% { transform: translate(-50%, -50%); opacity: 1; }
-        100% { transform: translate(-50%, -150%); opacity: 0; }
-      }
-    `;
-    document.head.appendChild(style);
+    dailyBtn.onclick = claimDailyBonus;
 
-    // Запуск
-    loadData();
-    regenEnergy();
+    // Фон звёзд
+    const canvas = document.getElementById('bg');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const stars = [];
+    for (let i = 0; i < 150; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        radius: Math.random() * 1.5 + 0.5,
+        alpha: Math.random() * 0.5 + 0.3,
+        speed: Math.random() * 0.2 + 0.05
+      });
+    }
+
+    function animateBg() {
+      ctx.fillStyle = 'rgba(10, 14, 23, 0.05)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      stars.forEach(star => {
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+        ctx.fill();
+
+        star.y += star.speed;
+        if (star.y > canvas.height) star.y = 0;
+        star.alpha = 0.3 + Math.sin(Date.now() * 0.001 + star.x) * 0.4;
+      });
+
+      requestAnimationFrame(animateBg);
+    }
+    animateBg();
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+
+    // Старт
+    load();
     updateUI();
-
-    // Восстановление энергии каждую секунду
-    setInterval(() => {
-      if (energy < maxEnergy) {
-        energy = Math.min(maxEnergy, energy + energyRegenPerSec);
-        updateUI();
-        saveData();
-      }
-    }, 1000);
-
-    // При выходе/сворачивании сохраняем
-    window.addEventListener('beforeunload', saveData);
+    setInterval(updateTimer, 1000);
+    window.addEventListener('beforeunload', save);
   </script>
 </body>
 </html>
